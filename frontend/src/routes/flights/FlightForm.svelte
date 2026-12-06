@@ -19,7 +19,7 @@
   import {goto} from '$app/navigation';
   import {resolve} from '$app/paths';
 
-  import type {Glider} from '../gliders/api';
+  import type {Glider} from '../equipment/gliders/api';
 
   import {
     processIgc,

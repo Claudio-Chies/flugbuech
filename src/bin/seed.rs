@@ -248,6 +248,7 @@ fn seed(conn: &mut PgConnection) -> Result<usize> {
                 source: Some(source.into()),
                 cost: Some(cost),
                 comment: None,
+                check_interval_months: None,
             },
         )?;
         gliders.push((glider.id, since, until, hikeandfly));

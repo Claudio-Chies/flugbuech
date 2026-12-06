@@ -1,7 +1,6 @@
-import {loadApiGliders, type GlidersInfo} from './api';
+import {redirect} from '@sveltejs/kit';
 
-export type Data = GlidersInfo;
-
-export async function load({fetch}): Promise<Data> {
-    return await loadApiGliders(fetch);
+// Legacy URL, moved to /equipment/
+export function load(): never {
+    redirect(308, '/equipment/');
 }

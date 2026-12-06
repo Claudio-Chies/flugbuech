@@ -1,4 +1,4 @@
-import {loadApiGliders, type Glider} from '../../gliders/api';
+import {loadApiGliders, type Glider} from '../../equipment/gliders/api';
 import {loadApiLocations} from '../../locations/api';
 import {loadApiFlights, type FlightLocation} from '../api';
 

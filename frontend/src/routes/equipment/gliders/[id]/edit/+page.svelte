@@ -14,11 +14,16 @@
 <nav class="breadcrumb" aria-label="breadcrumbs">
   <ul>
     <li><a href={resolve('/')}>{$i18n.t('navigation.home')}</a></li>
-    <li><a href={resolve('gliders/')}>{$i18n.t('navigation.gliders')}</a></li>
-    <li class="is-active">
-      <a href={resolve(`gliders/${data.glider.id}/edit/`)} aria-current="page">
+    <li><a href={resolve('equipment/')}>{$i18n.t('navigation.equipment')}</a></li>
+    <li>
+      <a href={resolve(`equipment/gliders/${data.glider.id}/`)}>
         {data.glider.manufacturer}
         {data.glider.model}
+      </a>
+    </li>
+    <li class="is-active">
+      <a href={resolve(`equipment/gliders/${data.glider.id}/edit/`)} aria-current="page">
+        {$i18n.t('gliders.action--edit-glider')}
       </a>
     </li>
   </ul>

@@ -650,6 +650,7 @@ mod tests {
                 source: None,
                 cost: None,
                 comment: None,
+                check_interval_months: None,
             },
         )
         .unwrap();
@@ -733,6 +734,7 @@ mod tests {
                 source: None,
                 cost: None,
                 comment: None,
+                check_interval_months: None,
             },
         )
         .unwrap();
@@ -907,6 +909,7 @@ mod tests {
                 source: None,
                 cost: None,
                 comment: None,
+                check_interval_months: None,
             },
         )
         .unwrap();
