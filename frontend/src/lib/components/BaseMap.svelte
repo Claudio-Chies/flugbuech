@@ -38,8 +38,7 @@
   export let editable: boolean = false;
 
   export let onElevationLookup:
-    | ((data: {elevation: number | null; zoomTooLow: boolean}) => void)
-    | undefined = undefined;
+    ((data: {elevation: number | null; zoomTooLow: boolean}) => void) | undefined = undefined;
   export let onCountryLookup: ((data: {countryCode: string | null}) => void) | undefined =
     undefined;
 

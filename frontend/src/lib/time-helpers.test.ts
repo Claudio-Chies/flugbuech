@@ -97,15 +97,15 @@ describe('calculateFlightDuration', () => {
     });
 
     it('returns undefined when start time is empty', () => {
-        expect(calculateFlightDuration('', '14:30')).to.be.undefined;
+        expect(calculateFlightDuration('', '14:30')).toBeUndefined();
     });
 
     it('returns undefined when end time is empty', () => {
-        expect(calculateFlightDuration('12:00', '')).to.be.undefined;
+        expect(calculateFlightDuration('12:00', '')).toBeUndefined();
     });
 
     it('returns undefined when both times are empty', () => {
-        expect(calculateFlightDuration('', '')).to.be.undefined;
+        expect(calculateFlightDuration('', '')).toBeUndefined();
     });
 
     it('calculates zero duration for same time', () => {
@@ -143,31 +143,31 @@ describe('ymdToDateString', () => {
 
 describe('isTimeBefore', () => {
     it('returns true when first time is before second', () => {
-        expect(isTimeBefore('10:00', '11:00')).to.be.true;
+        expect(isTimeBefore('10:00', '11:00')).toBe(true);
     });
 
     it('returns true when first time is one minute before', () => {
-        expect(isTimeBefore('10:59', '11:00')).to.be.true;
+        expect(isTimeBefore('10:59', '11:00')).toBe(true);
     });
 
     it('returns false when first time is after second', () => {
-        expect(isTimeBefore('11:00', '10:00')).to.be.false;
+        expect(isTimeBefore('11:00', '10:00')).toBe(false);
     });
 
     it('returns false when times are equal', () => {
-        expect(isTimeBefore('10:00', '10:00')).to.be.false;
+        expect(isTimeBefore('10:00', '10:00')).toBe(false);
     });
 
     it('returns true for midnight vs morning', () => {
-        expect(isTimeBefore('00:00', '06:00')).to.be.true;
+        expect(isTimeBefore('00:00', '06:00')).toBe(true);
     });
 
     it('returns true for morning vs afternoon', () => {
-        expect(isTimeBefore('09:30', '14:45')).to.be.true;
+        expect(isTimeBefore('09:30', '14:45')).toBe(true);
     });
 
     it('returns false for evening vs morning (no day rollover handling)', () => {
         // Note: This function compares times within the same day only
-        expect(isTimeBefore('23:00', '01:00')).to.be.false;
+        expect(isTimeBefore('23:00', '01:00')).toBe(false);
     });
 });
