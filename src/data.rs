@@ -16,10 +16,14 @@ use serde::Serialize;
 
 use crate::{
     models::{
-        Flight, Glider, GliderWithStats, Igc, Location, LocationWithCount, LocationWithDistance, NewFlight,
-        NewGlider, NewLocation, User,
+        Flight, Glider, GliderCheck, GliderCheckReport, GliderWithStats, Igc, Location, LocationWithCount,
+        LocationWithDistance, NewFlight, NewGlider, NewGliderCheck, NewLocation, NewReserve,
+        NewReserveRepack, Reserve, ReserveRepack, ReserveRepackReport, ReserveWithLastRepack, User,
     },
-    schema::{flights, gliders, igcs, locations, users},
+    schema::{
+        flights, glider_check_reports, glider_checks, gliders, igcs, locations, reserve_repack_reports,
+        reserve_repacks, reserves, users,
+    },
 };
 
 define_sql_function! {
@@ -207,6 +211,7 @@ pub fn get_gliders_for_user(conn: &mut PgConnection, user: &User) -> Vec<Glider>
 pub fn get_gliders_with_stats_for_user(conn: &mut PgConnection, user: &User) -> Vec<GliderWithStats> {
     sql_query(
         "SELECT g.*,
+                (SELECT max(c.date) FROM glider_checks c WHERE c.glider_id = g.id) as last_check,
                 count(f.id) as flights,
                 coalesce(extract(epoch from sum(f.landing_time - f.launch_time))::bigint, 0) as seconds,
                 every(f.launch_time IS NOT NULL AND f.landing_time IS NOT NULL) OR count(f.id) = 0 as seconds_complete
@@ -232,6 +237,7 @@ pub fn get_glider_by_id(conn: &mut PgConnection, id: i32) -> Option<Glider> {
 pub fn get_glider_with_stats_by_id(conn: &mut PgConnection, id: i32) -> Option<GliderWithStats> {
     sql_query(
             "SELECT g.*,
+                    (SELECT max(c.date) FROM glider_checks c WHERE c.glider_id = g.id) as last_check,
                     count(f.id) as flights,
                     coalesce(extract(epoch from sum(f.landing_time - f.launch_time))::bigint, 0) as seconds,
                     every(f.launch_time IS NOT NULL AND f.landing_time IS NOT NULL) OR count(f.id) = 0 as seconds_complete
@@ -529,6 +535,240 @@ pub fn update_glider(conn: &mut PgConnection, glider: &Glider) {
         .set(glider)
         .execute(conn)
         .expect("Could not update glider");
+}
+
+/// How to treat an attached PDF report when updating a maintenance entry.
+pub enum ReportUpdate {
+    /// Leave the existing report (if any) untouched.
+    Keep,
+    /// Replace (or add) the report.
+    Replace(Vec<u8>),
+    /// Remove the existing report (if any).
+    Remove,
+}
+
+/// Return all checks for the specified glider (newest first), together with a
+/// flag indicating whether a PDF report is attached.
+pub fn get_glider_checks(conn: &mut PgConnection, glider_id: i32) -> Vec<(GliderCheck, bool)> {
+    glider_checks::table
+        .left_join(glider_check_reports::table)
+        .filter(glider_checks::glider_id.eq(glider_id))
+        .select((
+            glider_checks::all_columns,
+            glider_check_reports::check_id.nullable().is_not_null(),
+        ))
+        .order((glider_checks::date.desc(), glider_checks::id.desc()))
+        .load(conn)
+        .expect("Error loading glider checks")
+}
+
+/// Return the glider check with the specified ID.
+pub fn get_glider_check_by_id(conn: &mut PgConnection, id: i32) -> Option<GliderCheck> {
+    glider_checks::table
+        .find(id)
+        .first(conn)
+        .optional()
+        .expect("Error loading glider check by id")
+}
+
+/// Create a new glider check, optionally with a PDF report.
+pub fn create_glider_check(
+    conn: &mut PgConnection,
+    check: NewGliderCheck,
+    report: Option<Vec<u8>>,
+) -> QueryResult<GliderCheck> {
+    conn.transaction(|conn| {
+        let check: GliderCheck = diesel::insert_into(glider_checks::table)
+            .values(check)
+            .get_result(conn)?;
+        if let Some(data) = report {
+            diesel::insert_into(glider_check_reports::table)
+                .values(GliderCheckReport {
+                    check_id: check.id,
+                    data,
+                })
+                .execute(conn)?;
+        }
+        Ok(check)
+    })
+}
+
+/// Update a glider check and its PDF report.
+pub fn update_glider_check(
+    conn: &mut PgConnection,
+    check: &GliderCheck,
+    report: ReportUpdate,
+) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        diesel::update(check).set(check).execute(conn)?;
+        match report {
+            ReportUpdate::Keep => {}
+            ReportUpdate::Replace(data) => {
+                diesel::insert_into(glider_check_reports::table)
+                    .values(GliderCheckReport {
+                        check_id: check.id,
+                        data: data.clone(),
+                    })
+                    .on_conflict(glider_check_reports::check_id)
+                    .do_update()
+                    .set(glider_check_reports::data.eq(data))
+                    .execute(conn)?;
+            }
+            ReportUpdate::Remove => {
+                diesel::delete(glider_check_reports::table.find(check.id)).execute(conn)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Delete a glider check (including its report).
+pub fn delete_glider_check(conn: &mut PgConnection, check: &GliderCheck) -> QueryResult<()> {
+    diesel::delete(check).execute(conn).map(|_| ())
+}
+
+/// Return the PDF report of the specified glider check.
+pub fn get_glider_check_report(conn: &mut PgConnection, check_id: i32) -> Option<Vec<u8>> {
+    glider_check_reports::table
+        .find(check_id)
+        .select(glider_check_reports::data)
+        .first(conn)
+        .optional()
+        .expect("Error loading glider check report")
+}
+
+/// Return all reserves of the specified user, together with the date of the
+/// most recent repack.
+pub fn get_reserves_with_last_repack_for_user(
+    conn: &mut PgConnection,
+    user: &User,
+) -> Vec<ReserveWithLastRepack> {
+    sql_query(
+        "SELECT r.*,
+                (SELECT max(p.date) FROM reserve_repacks p WHERE p.reserve_id = r.id) as last_repack
+           FROM reserves r
+          WHERE r.user_id = $1
+          ORDER BY r.id DESC",
+    )
+    .bind::<Integer, _>(user.id)
+    .load::<ReserveWithLastRepack>(conn)
+    .expect("Error loading reserves")
+}
+
+/// Return the reserve with the specified ID.
+pub fn get_reserve_by_id(conn: &mut PgConnection, id: i32) -> Option<Reserve> {
+    reserves::table
+        .find(id)
+        .first(conn)
+        .optional()
+        .expect("Error loading reserve by id")
+}
+
+/// Create a new reserve.
+pub fn create_reserve(conn: &mut PgConnection, reserve: NewReserve) -> QueryResult<Reserve> {
+    diesel::insert_into(reserves::table)
+        .values(reserve)
+        .get_result(conn)
+}
+
+/// Save an updated reserve in the database.
+pub fn update_reserve(conn: &mut PgConnection, reserve: &Reserve) -> QueryResult<()> {
+    diesel::update(reserve).set(reserve).execute(conn).map(|_| ())
+}
+
+/// Delete a reserve (including all repacks).
+pub fn delete_reserve(conn: &mut PgConnection, reserve: &Reserve) -> QueryResult<()> {
+    diesel::delete(reserve).execute(conn).map(|_| ())
+}
+
+/// Return all repacks for the specified reserve (newest first), together with
+/// a flag indicating whether a PDF report is attached.
+pub fn get_reserve_repacks(conn: &mut PgConnection, reserve_id: i32) -> Vec<(ReserveRepack, bool)> {
+    reserve_repacks::table
+        .left_join(reserve_repack_reports::table)
+        .filter(reserve_repacks::reserve_id.eq(reserve_id))
+        .select((
+            reserve_repacks::all_columns,
+            reserve_repack_reports::repack_id.nullable().is_not_null(),
+        ))
+        .order((reserve_repacks::date.desc(), reserve_repacks::id.desc()))
+        .load(conn)
+        .expect("Error loading reserve repacks")
+}
+
+/// Return the reserve repack with the specified ID.
+pub fn get_reserve_repack_by_id(conn: &mut PgConnection, id: i32) -> Option<ReserveRepack> {
+    reserve_repacks::table
+        .find(id)
+        .first(conn)
+        .optional()
+        .expect("Error loading reserve repack by id")
+}
+
+/// Create a new reserve repack, optionally with a PDF report.
+pub fn create_reserve_repack(
+    conn: &mut PgConnection,
+    repack: NewReserveRepack,
+    report: Option<Vec<u8>>,
+) -> QueryResult<ReserveRepack> {
+    conn.transaction(|conn| {
+        let repack: ReserveRepack = diesel::insert_into(reserve_repacks::table)
+            .values(repack)
+            .get_result(conn)?;
+        if let Some(data) = report {
+            diesel::insert_into(reserve_repack_reports::table)
+                .values(ReserveRepackReport {
+                    repack_id: repack.id,
+                    data,
+                })
+                .execute(conn)?;
+        }
+        Ok(repack)
+    })
+}
+
+/// Update a reserve repack and its PDF report.
+pub fn update_reserve_repack(
+    conn: &mut PgConnection,
+    repack: &ReserveRepack,
+    report: ReportUpdate,
+) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        diesel::update(repack).set(repack).execute(conn)?;
+        match report {
+            ReportUpdate::Keep => {}
+            ReportUpdate::Replace(data) => {
+                diesel::insert_into(reserve_repack_reports::table)
+                    .values(ReserveRepackReport {
+                        repack_id: repack.id,
+                        data: data.clone(),
+                    })
+                    .on_conflict(reserve_repack_reports::repack_id)
+                    .do_update()
+                    .set(reserve_repack_reports::data.eq(data))
+                    .execute(conn)?;
+            }
+            ReportUpdate::Remove => {
+                diesel::delete(reserve_repack_reports::table.find(repack.id)).execute(conn)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Delete a reserve repack (including its report).
+pub fn delete_reserve_repack(conn: &mut PgConnection, repack: &ReserveRepack) -> QueryResult<()> {
+    diesel::delete(repack).execute(conn).map(|_| ())
+}
+
+/// Return the PDF report of the specified reserve repack.
+pub fn get_reserve_repack_report(conn: &mut PgConnection, repack_id: i32) -> Option<Vec<u8>> {
+    reserve_repack_reports::table
+        .find(repack_id)
+        .select(reserve_repack_reports::data)
+        .first(conn)
+        .optional()
+        .expect("Error loading reserve repack report")
 }
 
 /// Update the "last glider" of a user.

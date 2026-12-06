@@ -74,7 +74,7 @@
             text={$i18n.t('flight.prose--note-missing-gliders')}
           >
             <strong slot="1" let:text>{text}</strong>
-            <a slot="2" href={resolve('gliders/')} let:text>{text}</a>
+            <a slot="2" href={resolve('equipment/')} let:text>{text}</a>
           </SubstitutableText>
         </div>
       </article>

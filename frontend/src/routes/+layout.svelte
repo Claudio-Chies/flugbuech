@@ -59,8 +59,8 @@
       <NavbarItem text={$i18n.t('navigation.home', 'Home')} href={resolve('/')} {closeMenu} />
       {#if $loginState?.username}
         <NavbarItem
-          text={$i18n.t('navigation.gliders', 'My Gliders')}
-          href={resolve('gliders/')}
+          text={$i18n.t('navigation.equipment', 'My Equipment')}
+          href={resolve('equipment/')}
           {closeMenu}
         />
         <NavbarItem

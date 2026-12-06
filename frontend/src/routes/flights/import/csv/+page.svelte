@@ -146,7 +146,7 @@
   <div class="message-body">
     <strong>Note:</strong> The CSV import can import flights, but not gliders or locations. You
     should make sure to add <a href={resolve('locations/')}>locations</a> or
-    <a href={resolve('gliders/')}>gliders</a>
+    <a href={resolve('equipment/')}>gliders</a>
     before you import your flights CSV, otherwise this information will be lost.
   </div>
 </article>
@@ -446,7 +446,7 @@
                   -
                 {/if}
               {:else}
-                <a href={resolve(`gliders/${flight.gliderId}/edit/`)} target="_blank">
+                <a href={resolve(`equipment/gliders/${flight.gliderId}/`)} target="_blank">
                   {flight.gliderId}
                 </a>
               {/if}

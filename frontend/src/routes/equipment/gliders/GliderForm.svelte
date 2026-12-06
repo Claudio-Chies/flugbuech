@@ -4,6 +4,7 @@
   import {apiPost, extractResponseError} from '#lib/api.ts';
   import {getLoginUrl} from '#lib/auth.ts';
   import MessageModal from '#lib/components/MessageModal.svelte';
+  import {isValidInterval, MAX_INTERVAL_MONTHS} from '#lib/equipment.ts';
   import {i18n} from '#lib/i18n.ts';
   import {addFlash} from '#lib/stores.ts';
   import {reactive} from '#lib/svelte.ts';
@@ -24,9 +25,19 @@
   let source: string = glider?.source ?? '';
   let cost: number | null = glider?.cost ?? null;
   let comment: string = glider?.comment ?? '';
+  let checkIntervalMonths: number | null | undefined = glider?.checkIntervalMonths ?? null;
 
   // Validation
-  const fields = ['manufacturer', 'model', 'since', 'until', 'source', 'cost', 'comment'] as const;
+  const fields = [
+    'manufacturer',
+    'model',
+    'since',
+    'until',
+    'source',
+    'cost',
+    'comment',
+    'checkIntervalMonths',
+  ] as const;
   let fieldErrors: Record<(typeof fields)[number], string | undefined> = {
     manufacturer: undefined,
     model: undefined,
@@ -35,6 +46,7 @@
     source: undefined,
     cost: undefined,
     comment: undefined,
+    checkIntervalMonths: undefined,
   };
   function validateManufacturer(): void {
     fieldErrors = {
@@ -68,10 +80,20 @@
     };
   }
   $: reactive(validateCost, [cost]);
+  function validateCheckInterval(): void {
+    fieldErrors = {
+      ...fieldErrors,
+      checkIntervalMonths: isValidInterval(checkIntervalMonths)
+        ? undefined
+        : $i18n.t('equipment.warning--interval-invalid', {max: MAX_INTERVAL_MONTHS}),
+    };
+  }
+  $: reactive(validateCheckInterval, [checkIntervalMonths]);
   function validateAll(): void {
     validateManufacturer();
     validateModel();
     validateCost();
+    validateCheckInterval();
   }
   function resetErrors(): void {
     for (const field of fields) {
@@ -98,6 +120,7 @@
         source,
         cost,
         comment,
+        checkIntervalMonths: checkIntervalMonths ?? null,
       });
       switch (response.status) {
         case 201:
@@ -111,7 +134,11 @@
             severity: 'success',
             icon: 'fa-circle-check',
           });
-          goto(resolve('gliders/'));
+          goto(
+            glider === undefined
+              ? resolve('equipment/')
+              : resolve(`equipment/gliders/${glider.id}/`),
+          );
           break;
         case 401:
           submitError = {type: 'authentication'};
@@ -146,7 +173,11 @@
   >
     <section slot="buttons">
       <a
-        href={getLoginUrl(glider === undefined ? '/gliders/' : `/gliders/${glider.id}/edit/`)}
+        href={getLoginUrl(
+          glider === undefined
+            ? '/equipment/gliders/add/'
+            : `/equipment/gliders/${glider.id}/edit/`,
+        )}
         class="button is-warning"
       >
         {$i18n.t('navigation.login')}
@@ -332,6 +363,36 @@
         {/if}
       </div>
     </div>
+
+    <label class="label" for="checkIntervalMonths">
+      {$i18n.t('glider.title--check-interval')}
+    </label>
+    <div class="field">
+      <div class="control has-icons-left">
+        <input
+          class="input"
+          class:error={fieldErrors.checkIntervalMonths !== undefined}
+          type="number"
+          min="1"
+          max={MAX_INTERVAL_MONTHS}
+          step="1"
+          id="checkIntervalMonths"
+          name="checkIntervalMonths"
+          bind:value={checkIntervalMonths}
+        />
+        <div class="icon is-small is-left">
+          <i class="fa-solid fa-clipboard-check"></i>
+        </div>
+        <p class="formhint">
+          {$i18n.t('glider.hint--check-interval')}
+        </p>
+      </div>
+    </div>
+    {#if fieldErrors.checkIntervalMonths !== undefined}
+      <div class="field-error">
+        {$i18n.t('common.error', {message: fieldErrors.checkIntervalMonths})}
+      </div>
+    {/if}
 
     <label class="label" for="comment">{$i18n.t('glider.title--comment')}</label>
     <div class="field">

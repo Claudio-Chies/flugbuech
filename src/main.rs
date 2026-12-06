@@ -1,8 +1,8 @@
 use anyhow::{Context, Result};
 use clap::{Arg, ArgAction, Command};
 use flugbuech_api::{
-    auth, cors, csv, data, flights, gliders, locations, process_igc, profile, stats, Config, DESCRIPTION,
-    NAME, VERSION,
+    auth, cors, csv, data, flights, gliders, locations, process_igc, profile, reserves, stats, Config,
+    DESCRIPTION, NAME, VERSION,
 };
 use rocket::{catch, catchers, get, request::Request, routes};
 
@@ -73,6 +73,7 @@ async fn main() -> Result<()> {
                 stats::api_routes(),
                 locations::api_routes(),
                 gliders::api_routes(),
+                reserves::api_routes(),
                 flights::api_routes(),
                 process_igc::api_routes(),
                 csv::api_routes(),

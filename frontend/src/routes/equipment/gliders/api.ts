@@ -3,6 +3,7 @@ import {z} from 'zod';
 
 import type {SvelteKitFetch} from '#lib';
 import {extractResponseError} from '#lib/api.ts';
+import {SCHEMA_API_MAINTENANCE_ENTRY, type MaintenanceEntry} from '#lib/equipment.ts';
 import {AuthenticationError, ensureClientOrServerErrorCode} from '#lib/errors.ts';
 
 const SCHEMA_API_GLIDER = z.object({
@@ -14,6 +15,8 @@ const SCHEMA_API_GLIDER = z.object({
     source: z.string().optional(),
     cost: z.number().optional(),
     comment: z.string().optional(),
+    checkIntervalMonths: z.number().optional(),
+    lastCheck: z.string().optional(),
     stats: z.object({
         flights: z.number(),
         seconds: z.number(),
@@ -47,11 +50,40 @@ export async function loadApiGliders(fetch: SvelteKitFetch): Promise<GlidersInfo
             };
         }
         case 401:
-            throw AuthenticationError.redirectToLogin(`/gliders/`);
+            throw AuthenticationError.redirectToLogin(`/equipment/`);
         default: {
             throw error(
                 ensureClientOrServerErrorCode(res.status),
                 `Could not fetch gliders from API: ${await extractResponseError(res)}`,
+            );
+        }
+    }
+}
+
+const SCHEMA_API_GLIDER_DETAILS_RESPONSE = z.object({
+    glider: SCHEMA_API_GLIDER,
+    checks: z.array(SCHEMA_API_MAINTENANCE_ENTRY),
+});
+
+export interface GliderDetails {
+    readonly glider: Glider;
+    readonly checks: MaintenanceEntry[];
+}
+
+/**
+ * Load a single glider (including its checks) from API.
+ */
+export async function loadApiGlider(fetch: SvelteKitFetch, id: number): Promise<GliderDetails> {
+    const res = await fetch(`/api/v1/gliders/${id}`);
+    switch (res.status) {
+        case 200:
+            return SCHEMA_API_GLIDER_DETAILS_RESPONSE.parse(await res.json());
+        case 401:
+            throw AuthenticationError.redirectToLogin(`/equipment/gliders/${id}/`);
+        default: {
+            throw error(
+                ensureClientOrServerErrorCode(res.status),
+                `Could not fetch glider from API: ${await extractResponseError(res)}`,
             );
         }
     }

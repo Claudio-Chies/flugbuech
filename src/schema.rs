@@ -28,6 +28,29 @@ table! {
     use diesel::sql_types::*;
     use postgis_diesel::sql_types::*;
 
+    glider_check_reports (check_id) {
+        check_id -> Int4,
+        data -> Bytea,
+    }
+}
+
+table! {
+    use diesel::sql_types::*;
+    use postgis_diesel::sql_types::*;
+
+    glider_checks (id) {
+        id -> Int4,
+        glider_id -> Int4,
+        date -> Date,
+        description -> Text,
+        created_at -> Timestamptz,
+    }
+}
+
+table! {
+    use diesel::sql_types::*;
+    use postgis_diesel::sql_types::*;
+
     gliders (id) {
         id -> Int4,
         user_id -> Int4,
@@ -38,6 +61,7 @@ table! {
         source -> Nullable<Text>,
         cost -> Nullable<Int4>,
         comment -> Nullable<Text>,
+        check_interval_months -> Nullable<Int4>,
     }
 }
 
@@ -62,6 +86,47 @@ table! {
         elevation -> Int4,
         user_id -> Int4,
         geog -> Nullable<Geography>,
+    }
+}
+
+table! {
+    use diesel::sql_types::*;
+    use postgis_diesel::sql_types::*;
+
+    reserve_repack_reports (repack_id) {
+        repack_id -> Int4,
+        data -> Bytea,
+    }
+}
+
+table! {
+    use diesel::sql_types::*;
+    use postgis_diesel::sql_types::*;
+
+    reserve_repacks (id) {
+        id -> Int4,
+        reserve_id -> Int4,
+        date -> Date,
+        description -> Nullable<Text>,
+        created_at -> Timestamptz,
+    }
+}
+
+table! {
+    use diesel::sql_types::*;
+    use postgis_diesel::sql_types::*;
+
+    reserves (id) {
+        id -> Int4,
+        user_id -> Int4,
+        manufacturer -> Varchar,
+        model -> Varchar,
+        serial_number -> Nullable<Text>,
+        harness -> Nullable<Text>,
+        since -> Nullable<Date>,
+        until -> Nullable<Date>,
+        comment -> Nullable<Text>,
+        repack_interval_months -> Nullable<Int4>,
     }
 }
 
@@ -94,8 +159,25 @@ table! {
 }
 
 joinable!(flights -> gliders (glider_id));
+joinable!(glider_check_reports -> glider_checks (check_id));
+joinable!(glider_checks -> gliders (glider_id));
 joinable!(flights -> users (user_id));
 joinable!(igcs -> flights (flight_id));
 joinable!(locations -> users (user_id));
+joinable!(reserve_repack_reports -> reserve_repacks (repack_id));
+joinable!(reserve_repacks -> reserves (reserve_id));
+joinable!(reserves -> users (user_id));
 
-allow_tables_to_appear_in_same_query!(flights, gliders, igcs, locations, spatial_ref_sys, users,);
+allow_tables_to_appear_in_same_query!(
+    flights,
+    glider_check_reports,
+    glider_checks,
+    gliders,
+    igcs,
+    locations,
+    reserve_repack_reports,
+    reserve_repacks,
+    reserves,
+    spatial_ref_sys,
+    users,
+);

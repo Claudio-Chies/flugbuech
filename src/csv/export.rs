@@ -2,7 +2,11 @@ use chrono::Utc;
 use log::error;
 use rocket::{get, http::ContentType};
 
-use crate::{auth, data, flights::FileAttachment, models::Flight, responders::ApiError};
+use crate::{
+    auth, data,
+    models::Flight,
+    responders::{ApiError, FileAttachment},
+};
 
 use super::{CsvRecord, NameTable, VALID_HEADERS};
 
@@ -214,6 +218,7 @@ mod tests {
                 source: None,
                 cost: None,
                 comment: None,
+                check_interval_months: None,
             },
         )
         .unwrap();
@@ -287,6 +292,7 @@ mod tests {
                 source: None,
                 cost: None,
                 comment: None,
+                check_interval_months: None,
             },
         )
         .unwrap();
